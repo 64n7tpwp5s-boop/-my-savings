@@ -1,18 +1,14 @@
 {
   "name": "MY SAVINGS",
-  "short_name": "SAVINGS",
+  "short_name": "MY SAVINGS",
+  "description": "毎月の貯金実績と将来の貯金予測を管理",
+  "lang": "ja",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f6f8f6",
-  "theme_color": "#173f32",
-  "description": "毎月の貯金実績と将来予測",
+  "theme_color": "#245b43",
   "icons": [
-    {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
   ]
 }

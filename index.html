@@ -2,104 +2,105 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#173f32">
-  <meta name="description" content="毎月の貯金実績を記録し、将来の貯金額を予測する MY SAVINGS">
-  <title>MY SAVINGS</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#245b43">
+  <meta name="description" content="毎月の貯金実績と将来の貯金予測を管理するMY SAVINGS">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
   <link rel="stylesheet" href="./styles.css">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./config.js"></script>
-  <script defer src="./app.js"></script>
+  <title>MY SAVINGS</title>
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar">
-      <a class="brand" href="#" aria-label="MY SAVINGS ホーム"><span class="brand-mark">M</span><span>MY SAVINGS</span></a>
-      <div class="header-right"><span id="sync-status" class="sync-status">未接続</span><button id="signout-btn" class="icon-btn hidden" aria-label="ログアウト" title="ログアウト">↗</button></div>
-    </header>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="MY SAVINGS ホーム"><span class="brand-mark">＋</span><span>MY SAVINGS</span></a>
+    <button id="settings-open" class="icon-button" type="button" aria-label="設定" title="設定">⚙</button>
+  </header>
 
-    <main>
-      <section id="auth-view" class="auth-panel">
-        <div class="eyebrow">YOUR PERSONAL SAVINGS TRACKER</div>
-        <h1>未来の安心を、<br>今日から少しずつ。</h1>
-        <p class="muted">メールアドレスでログインすると、貯金データをクラウドに保存できます。機種変更後も同じメールアドレスで引き継げます。</p>
-        <form id="login-form" class="auth-form">
-          <label for="email">メールアドレス</label>
-          <input id="email" type="email" placeholder="you@example.com" autocomplete="email" required>
-          <button class="primary-btn" type="submit">ログインリンクを送信 <span>→</span></button>
-        </form>
-        <p id="auth-message" class="form-message" aria-live="polite">初回はメール内のリンクを開いて登録してください。</p>
-        <p class="tiny muted">※ SupabaseのURL・公開キー設定後に利用できます。</p>
-      </section>
+  <main id="top" class="page">
+    <section class="welcome">
+      <p class="eyebrow">YOUR SAVINGS JOURNEY</p>
+      <h1>貯金の記録を、<br>未来の安心に。</h1>
+      <p class="subcopy">毎月の実績を記録して、これからの貯金を見える化。</p>
+    </section>
 
-      <section id="app-view" class="hidden">
-        <section class="welcome-row">
-          <div><div class="eyebrow">YOUR FINANCIAL JOURNEY</div><h1>貯金の記録</h1><p class="muted">一歩ずつ、未来の目標へ。</p></div>
-          <button id="settings-open" class="soft-btn">設定 <span>⚙</span></button>
-        </section>
+    <section class="summary-grid" aria-label="貯金サマリー">
+      <article class="summary-card main-summary">
+        <span class="card-label">現在の貯金残高</span>
+        <strong id="current-balance" class="big-number">¥0</strong>
+        <span id="record-count" class="muted">0か月の記録</span>
+      </article>
+      <article class="summary-card">
+        <span class="card-label">実績合計</span>
+        <strong id="total-saved" class="medium-number">¥0</strong>
+        <span class="muted">開始後の積立額</span>
+      </article>
+      <article class="summary-card">
+        <span class="card-label">月平均</span>
+        <strong id="monthly-average" class="medium-number">¥0</strong>
+        <span class="muted">記録した月の平均</span>
+      </article>
+    </section>
 
-        <section class="balance-card">
-          <div class="balance-top"><span>現在の貯金残高</span><span class="live-dot">● 更新中</span></div>
-          <div class="balance-value"><span id="current-balance">¥0</span></div>
-          <div class="balance-bottom"><span>開始残高＋登録済み実績</span><span id="record-count">0か月の記録</span></div>
-        </section>
+    <section class="panel forecast-panel">
+      <div class="section-heading">
+        <div><p class="eyebrow">FUTURE ESTIMATE</p><h2>貯金予測</h2></div>
+        <span class="pill">2030年3月まで</span>
+      </div>
+      <p class="muted forecast-intro">毎月の積立額を選ぶと、将来の残高を試算できます。</p>
+      <div class="choice-row" role="group" aria-label="毎月の予定積立額">
+        <button class="forecast-option active" data-monthly="40000" type="button" aria-pressed="true">月4万円</button>
+        <button class="forecast-option" data-monthly="50000" type="button" aria-pressed="false">月5万円</button>
+      </div>
+      <div class="forecast-result">
+        <span class="card-label">予測貯金額</span>
+        <strong id="forecast-total" class="forecast-number">¥0</strong>
+        <div class="forecast-breakdown">
+          <div><span>現在の残高</span><strong id="forecast-current">¥0</strong></div>
+          <div><span>これからの予定積立</span><strong id="forecast-planned">¥0</strong></div>
+        </div>
+      </div>
+      <p id="forecast-detail" class="fine-print"></p>
+    </section>
 
-        <section class="stats-grid">
-          <article class="stat-card"><span class="stat-label">登録済み実績の合計</span><strong id="total-saved">¥0</strong><span class="stat-note">開始月以降</span></article>
-          <article class="stat-card"><span class="stat-label">月平均貯金額</span><strong id="monthly-average">¥0</strong><span class="stat-note">実績入力月の平均</span></article>
-        </section>
+    <section class="panel">
+      <div class="section-heading"><div><p class="eyebrow">ADD YOUR PROGRESS</p><h2>貯金を記録する</h2></div></div>
+      <form id="record-form" class="record-form">
+        <label>対象年月<input id="record-month" type="month" required></label>
+        <label>貯金した金額（円）<input id="record-amount" type="number" min="0" step="1" inputmode="numeric" placeholder="例：40000" required></label>
+        <div class="form-actions"><button id="save-record" class="primary-button" type="submit">記録を保存</button><button id="cancel-edit" class="secondary-button hidden" type="button">編集をキャンセル</button></div>
+        <p id="record-message" class="form-message" role="status"></p>
+      </form>
+    </section>
 
-        <section class="section-block">
-          <div class="section-heading"><div><div class="eyebrow">FUTURE SIMULATION</div><h2>将来の貯金予測</h2></div><span class="date-chip">2030年3月まで</span></div>
-          <div class="forecast-switch" role="group" aria-label="毎月の積立額">
-            <button class="forecast-option active" data-monthly="40000">月4万円</button>
-            <button class="forecast-option" data-monthly="50000">月5万円</button>
-          </div>
-          <div class="forecast-card">
-            <span class="forecast-caption">2030年3月時点の予測額</span>
-            <strong id="forecast-total">¥0</strong>
-            <div class="forecast-breakdown"><span>現在残高</span><b id="forecast-current">¥0</b></div>
-            <div class="forecast-breakdown"><span>今後の積立予定</span><b id="forecast-planned">¥0</b></div>
-            <p id="forecast-detail" class="tiny muted"></p>
-          </div>
-        </section>
+    <section class="panel">
+      <div class="section-heading"><div><p class="eyebrow">YOUR HISTORY</p><h2>貯金の推移</h2></div><span id="history-count" class="pill">0件</span></div>
+      <div class="chart-wrap"><svg id="savings-chart" viewBox="0 0 640 220" role="img" aria-label="貯金残高の推移グラフ"></svg><p id="chart-empty" class="empty-chart">記録が増えると、ここに推移グラフが表示されます。</p></div>
+      <div id="history-list" class="history-list"><div class="empty-state">まだ記録がありません。<br>最初の貯金実績を入力しましょう。</div></div>
+    </section>
 
-        <section class="section-block">
-          <div class="section-heading"><div><div class="eyebrow">MONTHLY ACTIVITY</div><h2>貯金実績を記録</h2></div></div>
-          <form id="record-form" class="record-form">
-            <div class="field"><label for="record-month">対象年月</label><input id="record-month" type="month" required></div>
-            <div class="field"><label for="record-amount">貯金できた金額（円）</label><input id="record-amount" type="number" inputmode="numeric" min="0" step="1" placeholder="例：40000" required></div>
-            <div class="form-actions"><button type="submit" class="primary-btn" id="save-record">記録を保存</button><button type="button" id="cancel-edit" class="soft-btn hidden">編集をやめる</button></div>
-            <p id="record-message" class="form-message" aria-live="polite"></p>
-          </form>
-        </section>
-
-        <section class="section-block">
-          <div class="section-heading"><div><div class="eyebrow">SAVINGS GROWTH</div><h2>貯金推移</h2></div></div>
-          <div class="chart-card"><div class="chart-legend"><span><i></i>累計貯金額</span></div><div class="chart-wrap"><svg id="savings-chart" viewBox="0 0 640 220" role="img" aria-label="月別の累計貯金額グラフ"></svg></div><p id="chart-empty" class="tiny muted hidden">記録を追加すると推移グラフが表示されます。</p></div>
-        </section>
-
-        <section class="section-block history-section">
-          <div class="section-heading"><div><div class="eyebrow">YOUR HISTORY</div><h2>月別の記録履歴</h2></div><span id="history-count" class="date-chip">0件</span></div>
-          <div id="history-list" class="history-list"><div class="empty-state">まだ記録がありません。<br>最初の貯金実績を入力しましょう。</div></div>
-        </section>
-        <footer class="app-footer">MY SAVINGS <span>小さな積み重ねが、大きな未来に。</span></footer>
-      </section>
-    </main>
-  </div>
+    <section class="local-note"><span class="lock-mark">▣</span><p><strong>データはこの端末内に保存されます。</strong><br>メール登録や外部サービスへの接続は不要です。機種変更やブラウザのデータ削除に備えて、定期的にバックアップを保存してください。</p></section>
+    <footer class="footer"><span>MY SAVINGS</span><span id="storage-status">この端末に保存</span></footer>
+  </main>
 
   <dialog id="settings-dialog" class="settings-dialog">
     <form id="settings-form" method="dialog">
-      <div class="dialog-head"><div><div class="eyebrow">YOUR SETTINGS</div><h2>貯金の基本設定</h2></div><button type="button" id="settings-close" class="close-btn" aria-label="閉じる">×</button></div>
-      <div class="field"><label for="starting-balance">アプリ開始時点の貯金残高（円）</label><input id="starting-balance" type="number" min="0" step="1" inputmode="numeric" required></div>
-      <div class="field"><label for="start-month">実績の開始年月</label><input id="start-month" type="month" required><small>この月以降の記録を累計に加算します。</small></div>
-      <div class="settings-note">予測期間は開始月からではなく、今月から2030年3月までです。実績を登録した月は、その月の予定積立を置き換えて二重計上を防ぎます。</div>
-      <button class="primary-btn" type="submit">設定を保存</button>
-      <p id="settings-message" class="form-message"></p>
+      <div class="dialog-heading"><div><p class="eyebrow">SETTINGS</p><h2>初期設定</h2></div><button id="settings-close" class="icon-button" type="button" aria-label="閉じる">×</button></div>
+      <label>開始時点の貯金残高（円）<input id="starting-balance" type="number" min="0" step="1" inputmode="numeric" required></label>
+      <label>貯金の開始年月<input id="start-month" type="month" required></label>
+      <p class="fine-print">開始残高は、開始年月より前から持っている貯金額です。開始年月以降の実績は月別に記録してください。</p>
+      <p id="settings-message" class="form-message" role="status"></p>
+      <button class="primary-button full-button" type="submit">設定を保存</button>
+      <div class="backup-area">
+        <h3>バックアップ</h3>
+        <p class="fine-print">記録と設定をファイルに保存したり、別の端末へ復元できます。</p>
+        <div class="backup-buttons"><button id="export-data" class="secondary-button" type="button">バックアップを書き出す</button><button id="import-trigger" class="secondary-button" type="button">復元する</button><input id="import-file" type="file" accept="application/json,.json" class="hidden"></div>
+        <p id="backup-message" class="form-message" role="status"></p>
+      </div>
+      <div class="danger-area"><button id="clear-data" class="text-danger" type="button">すべてのデータを削除</button></div>
     </form>
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js" defer></script>
 </body>
 </html>

@@ -1,138 +1,173 @@
 (() => {
   "use strict";
   const $ = (s) => document.querySelector(s);
+  const STORAGE_KEY = "my-savings-local-v1";
   const END_MONTH = "2030-03";
   const fmt = (n) => new Intl.NumberFormat("ja-JP", { style: "currency", currency: "JPY", maximumFractionDigits: 0 }).format(Number(n || 0));
   const monthNow = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`; };
   const monthLabel = (m) => { const [y, mo] = m.split("-"); return `${y}年${Number(mo)}月`; };
   const monthIndex = (m) => { const [y, mo] = m.split("-").map(Number); return y*12+mo-1; };
   const monthFromIndex = (i) => `${Math.floor(i/12)}-${String(i%12+1).padStart(2,"0")}`;
-  const validConfig = () => window.MY_SAVINGS_CONFIG && /^https:\/\/.+\.supabase\.co$/.test(window.MY_SAVINGS_CONFIG.SUPABASE_URL) && window.MY_SAVINGS_CONFIG.SUPABASE_ANON_KEY && !window.MY_SAVINGS_CONFIG.SUPABASE_ANON_KEY.includes("YOUR_");
-  let supabase, user, records = [], settings = { starting_balance: 0, start_month: monthNow() }, selectedMonthly = 40000, editingMonth = null;
+  let state = { starting_balance: 0, start_month: monthNow(), records: [] };
+  let selectedMonthly = 40000;
+  let editingMonth = null;
+  let toastTimer;
 
-  const showToast = (msg) => { const t=$("#toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),2600); };
-  const setMessage = (selector, msg, error=false) => { const el=$(selector); el.textContent=msg; el.classList.toggle("error",error); };
-  const showApp = (yes) => { $("#auth-view").classList.toggle("hidden",yes); $("#app-view").classList.toggle("hidden",!yes); $("#signout-btn").classList.toggle("hidden",!yes); };
-  const sortRecords = () => records.sort((a,b)=>b.month.localeCompare(a.month));
-  const recordsInRange = () => records.filter(r=>r.month>=settings.start_month);
-  const sumActual = () => recordsInRange().reduce((s,r)=>s+Number(r.amount),0);
-  const currentBalance = () => Number(settings.starting_balance||0)+sumActual();
-
-  async function loadData() {
-    $("#sync-status").textContent="同期中…";
-    const [r,s] = await Promise.all([
-      supabase.from("savings_records").select("id,month,amount").eq("user_id",user.id),
-      supabase.from("savings_settings").select("starting_balance,start_month").eq("user_id",user.id).maybeSingle()
-    ]);
-    if(r.error) throw r.error; if(s.error) throw s.error;
-    records=(r.data||[]).map(x=>({...x,amount:Number(x.amount)}));
-    if(s.data) settings={starting_balance:Number(s.data.starting_balance),start_month:s.data.start_month};
-    else {
-      const {error}=await supabase.from("savings_settings").upsert({user_id:user.id,starting_balance:0,start_month:monthNow()},{onConflict:"user_id"});
-      if(error) throw error;
-    }
-    sortRecords(); render(); $("#sync-status").textContent="クラウド同期済み";
+  function showToast(message) {
+    const el = $("#toast"); el.textContent = message; el.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
   }
-
+  function setMessage(selector, message, error = false) {
+    const el = $(selector); el.textContent = message; el.classList.toggle("error", error);
+  }
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); $("#storage-status").textContent = "この端末に保存済み"; return true; }
+    catch (e) { showToast("保存できませんでした。端末の空き容量を確認してください。"); return false; }
+  }
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.records)) {
+          state = {
+            starting_balance: Math.max(0, Number(parsed.starting_balance) || 0),
+            start_month: /^\d{4}-(0[1-9]|1[0-2])$/.test(parsed.start_month) ? parsed.start_month : monthNow(),
+            records: parsed.records.filter(r => r && /^\d{4}-(0[1-9]|1[0-2])$/.test(r.month) && Number.isSafeInteger(Number(r.amount)) && Number(r.amount) >= 0)
+              .map(r => ({ month: r.month, amount: Number(r.amount) }))
+          };
+        }
+      }
+    } catch (e) { showToast("保存データを読み込めませんでした。"); }
+  }
+  const recordsInRange = () => state.records.filter(r => r.month >= state.start_month).sort((a,b) => b.month.localeCompare(a.month));
+  const sumActual = () => recordsInRange().reduce((sum, r) => sum + r.amount, 0);
+  const currentBalance = () => state.starting_balance + sumActual();
   function forecast() {
-    const now=monthNow(), start=Math.max(monthIndex(now),monthIndex(settings.start_month));
-    const end=monthIndex(END_MONTH);
-    let plannedMonths=0;
-    for(let i=start;i<=end;i++) {
-      const m=monthFromIndex(i);
-      if(!records.some(r=>r.month===m)) plannedMonths++;
+    const start = Math.max(monthIndex(monthNow()), monthIndex(state.start_month));
+    const end = monthIndex(END_MONTH);
+    let plannedMonths = 0;
+    for (let i = start; i <= end; i++) {
+      const month = monthFromIndex(i);
+      if (!state.records.some(r => r.month === month)) plannedMonths++;
     }
-    const planned=plannedMonths*selectedMonthly;
-    return { total:currentBalance()+planned, planned, plannedMonths };
+    const planned = plannedMonths * selectedMonthly;
+    return { total: currentBalance() + planned, planned, plannedMonths };
   }
-
   function render() {
-    const actual=recordsInRange(), total=sumActual(), balance=currentBalance();
-    $("#current-balance").textContent=fmt(balance);
-    $("#total-saved").textContent=fmt(total);
-    $("#monthly-average").textContent=fmt(actual.length?Math.round(total/actual.length):0);
-    $("#record-count").textContent=`${actual.length}か月の記録`;
-    $("#forecast-total").textContent=fmt(forecast().total);
-    $("#forecast-current").textContent=fmt(balance);
-    $("#forecast-planned").textContent=fmt(forecast().planned);
-    $("#forecast-detail").textContent=`今月〜2030年3月の未記録 ${forecast().plannedMonths}か月分を月${(selectedMonthly/10000)}万円で計算。実績登録済み月は予定積立から除外。`;
-    $("#history-count").textContent=`${actual.length}件`;
+    const actual = recordsInRange();
+    const total = sumActual();
+    const balance = currentBalance();
+    const f = forecast();
+    $("#current-balance").textContent = fmt(balance);
+    $("#total-saved").textContent = fmt(total);
+    $("#monthly-average").textContent = fmt(actual.length ? Math.round(total / actual.length) : 0);
+    $("#record-count").textContent = `${actual.length}か月の記録`;
+    $("#forecast-total").textContent = fmt(f.total);
+    $("#forecast-current").textContent = fmt(balance);
+    $("#forecast-planned").textContent = fmt(f.planned);
+    $("#forecast-detail").textContent = `今月〜2030年3月の未記録 ${f.plannedMonths}か月分を月${selectedMonthly/10000}万円で計算。実績登録済み月は予定積立から除外。`;
+    $("#history-count").textContent = `${actual.length}件`;
+    $("#starting-balance").value = state.starting_balance;
+    $("#start-month").value = state.start_month;
     renderHistory(); renderChart();
-    $("#starting-balance").value=settings.starting_balance;
-    $("#start-month").value=settings.start_month;
   }
-
   function renderHistory() {
-    const list=$("#history-list"), items=recordsInRange().sort((a,b)=>b.month.localeCompare(a.month));
-    if(!items.length){list.innerHTML='<div class="empty-state">まだ記録がありません。<br>最初の貯金実績を入力しましょう。</div>';return;}
-    list.innerHTML=items.map(r=>`<article class="history-item"><div class="history-month"><span class="history-icon">↗</span><div><strong>${monthLabel(r.month)}</strong><small>貯金実績</small></div></div><div class="history-right"><strong>${fmt(r.amount)}</strong><div class="history-actions"><button data-edit="${r.month}" aria-label="${monthLabel(r.month)}を編集">編集</button><button data-delete="${r.month}" aria-label="${monthLabel(r.month)}を削除">削除</button></div></div></article>`).join("");
+    const list = $("#history-list"), items = recordsInRange();
+    if (!items.length) { list.innerHTML = '<div class="empty-state">まだ記録がありません。<br>最初の貯金実績を入力しましょう。</div>'; return; }
+    list.innerHTML = items.map(r => `<article class="history-item"><div class="history-month"><span class="history-icon">↗</span><div><strong>${monthLabel(r.month)}</strong><small>貯金実績</small></div></div><div class="history-right"><strong>${fmt(r.amount)}</strong><div class="history-actions"><button type="button" data-edit="${r.month}">編集</button><button type="button" data-delete="${r.month}">削除</button></div></div></article>`).join("");
   }
-
   function renderChart() {
-    const svg=$("#savings-chart"), empty=$("#chart-empty"), data=recordsInRange().sort((a,b)=>a.month.localeCompare(b.month));
-    if(!data.length){svg.innerHTML="";empty.classList.remove("hidden");return;}
+    const svg = $("#savings-chart"), empty = $("#chart-empty");
+    const data = recordsInRange().sort((a,b) => a.month.localeCompare(b.month));
+    if (!data.length) { svg.innerHTML = ""; empty.classList.remove("hidden"); return; }
     empty.classList.add("hidden");
-    let cumulative=Number(settings.starting_balance||0);
-    const points=data.map(r=>{cumulative+=r.amount;return {month:r.month,value:cumulative};});
-    const max=Math.max(...points.map(p=>p.value),1), min=0, left=58,right=620,top=16,bottom=178;
-    const x=i=>points.length===1?(left+right)/2:left+i*(right-left)/(points.length-1);
-    const y=v=>bottom-(v-min)/(max-min)*(bottom-top);
-    const coords=points.map((p,i)=>`${x(i)},${y(p.value)}`).join(" ");
-    const area=`${left},${bottom} ${coords} ${right},${bottom}`;
-    const labels=[points[0],points[Math.floor((points.length-1)/2)],points[points.length-1]];
-    svg.innerHTML=`<defs><linearGradient id="areaFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#76a98c" stop-opacity=".28"/><stop offset="100%" stop-color="#76a98c" stop-opacity=".02"/></linearGradient></defs>
-      <line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" stroke="#e5ece7"/>
-      <polygon points="${area}" fill="url(#areaFill)"/><polyline points="${coords}" fill="none" stroke="#347455" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      ${points.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.value)}" r="4" fill="#347455" stroke="#fff" stroke-width="2"><title>${monthLabel(p.month)} ${fmt(p.value)}</title></circle>`).join("")}
-      ${labels.map((p)=>{let i=points.indexOf(p);return `<text x="${x(i)}" y="204" text-anchor="middle" fill="#829087" font-size="12">${p.month.replace("-","/")}</text>`}).join("")}
-      <text x="4" y="22" fill="#829087" font-size="11">${max>=10000?`${Math.round(max/10000)}万円`:fmt(max)}</text>`;
+    let cumulative = state.starting_balance;
+    const points = data.map(r => { cumulative += r.amount; return { month:r.month, value:cumulative }; });
+    const max = Math.max(...points.map(p => p.value), 1), left = 54, right = 620, top = 18, bottom = 174;
+    const x = i => points.length === 1 ? (left+right)/2 : left+i*(right-left)/(points.length-1);
+    const y = v => bottom-(v/max)*(bottom-top);
+    const coords = points.map((p,i) => `${x(i)},${y(p.value)}`).join(" ");
+    const area = `${left},${bottom} ${coords} ${right},${bottom}`;
+    const labels = [...new Set([0, Math.floor((points.length-1)/2), points.length-1])].map(i => points[i]);
+    svg.innerHTML = `<defs><linearGradient id="areaFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#76a98c" stop-opacity=".28"/><stop offset="100%" stop-color="#76a98c" stop-opacity=".02"/></linearGradient></defs><line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" stroke="#e5ece7"/><polygon points="${area}" fill="url(#areaFill)"/><polyline points="${coords}" fill="none" stroke="#347455" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${points.map((p,i) => `<circle cx="${x(i)}" cy="${y(p.value)}" r="4" fill="#347455" stroke="#fff" stroke-width="2"><title>${monthLabel(p.month)} ${fmt(p.value)}</title></circle>`).join("")}${labels.map(p => { const i=points.indexOf(p); return `<text x="${x(i)}" y="201" text-anchor="middle" fill="#829087" font-size="12">${p.month.replace("-","/")}</text>`; }).join("")}<text x="3" y="22" fill="#829087" font-size="11">${max>=10000?`${Math.round(max/10000)}万円`:fmt(max)}</text>`;
   }
-
-  $("#login-form").addEventListener("submit",async e=>{
-    e.preventDefault(); if(!supabase){setMessage("#auth-message","先に config.js にSupabaseの接続情報を設定してください。",true);return;}
-    const email=$("#email").value.trim(); setMessage("#auth-message","ログインリンクを送信しています…");
-    const {error}=await supabase.auth.signInWithOtp({email,options:{emailRedirectTo:location.href.split("#")[0]}});
-    setMessage("#auth-message",error?error.message:"メールを送信しました。受信メールのリンクをこの端末で開いてください。",!!error);
-  });
-  $("#signout-btn").addEventListener("click",async()=>{await supabase.auth.signOut();});
-  $("#record-form").addEventListener("submit",async e=>{
-    e.preventDefault(); const month=$("#record-month").value, amount=Number($("#record-amount").value);
-    if(!month||!Number.isSafeInteger(amount)||amount<0){setMessage("#record-message","年月と0以上の金額を入力してください。",true);return;}
-    if(month<settings.start_month){setMessage("#record-message","開始年月より前の記録です。設定の開始年月を確認してください。",true);return;}
-    const {error}=await supabase.from("savings_records").upsert({user_id:user.id,month,amount},{onConflict:"user_id,month"});
-    if(error){setMessage("#record-message",error.message,true);return;}
-    editingMonth=null;$("#record-form").reset();$("#record-month").value=monthNow();$("#save-record").textContent="記録を保存";$("#cancel-edit").classList.add("hidden");
-    await loadData();setMessage("#record-message",`${monthLabel(month)}の記録を保存しました。`);
-  });
-  $("#cancel-edit").addEventListener("click",()=>{editingMonth=null;$("#record-form").reset();$("#record-month").value=monthNow();$("#save-record").textContent="記録を保存";$("#cancel-edit").classList.add("hidden");setMessage("#record-message","");});
-  $("#history-list").addEventListener("click",async e=>{
-    const edit=e.target.closest("[data-edit]"), del=e.target.closest("[data-delete]");
-    if(edit){const r=records.find(x=>x.month===edit.dataset.edit);if(!r)return;editingMonth=r.month;$("#record-month").value=r.month;$("#record-amount").value=r.amount;$("#save-record").textContent="変更を保存";$("#cancel-edit").classList.remove("hidden");$("#record-month").scrollIntoView({behavior:"smooth",block:"center"});}
-    if(del){const m=del.dataset.delete;if(!confirm(`${monthLabel(m)}の記録を削除しますか？`))return;const {error}=await supabase.from("savings_records").delete().eq("user_id",user.id).eq("month",m);if(error){showToast(error.message);return;}await loadData();showToast("記録を削除しました。");}
-  });
-  document.querySelectorAll(".forecast-option").forEach(b=>b.addEventListener("click",()=>{selectedMonthly=Number(b.dataset.monthly);document.querySelectorAll(".forecast-option").forEach(x=>x.classList.toggle("active",x===b));render();}));
-  $("#settings-open").addEventListener("click",()=>$("#settings-dialog").showModal());
-  $("#settings-close").addEventListener("click",()=>$("#settings-dialog").close());
-  $("#settings-form").addEventListener("submit",async e=>{
-    e.preventDefault();const balance=Number($("#starting-balance").value), start=$("#start-month").value;
-    if(!Number.isSafeInteger(balance)||balance<0||!start){setMessage("#settings-message","正しい金額と開始年月を入力してください。",true);return;}
-    if(records.some(r=>r.month<start)){setMessage("#settings-message","登録済み記録より後の開始年月には変更できません。先に該当記録を削除してください。",true);return;}
-    const {error}=await supabase.from("savings_settings").upsert({user_id:user.id,starting_balance:balance,start_month:start},{onConflict:"user_id"});
-    if(error){setMessage("#settings-message",error.message,true);return;}
-    settings={starting_balance:balance,start_month:start};render();$("#settings-dialog").close();showToast("設定を保存しました。");
-  });
-
-  async function init() {
-    $("#record-month").value=monthNow();
-    if(!validConfig()){showApp(false);$("#sync-status").textContent="設定が必要";return;}
-    supabase=window.supabase.createClient(window.MY_SAVINGS_CONFIG.SUPABASE_URL,window.MY_SAVINGS_CONFIG.SUPABASE_ANON_KEY);
-    const {data:{session}}=await supabase.auth.getSession();
-    if(session){user=session.user;try{await loadData();showApp(true);}catch(e){showApp(false);setMessage("#auth-message",`データ読み込みエラー: ${e.message}`,true);}}
-    supabase.auth.onAuthStateChange(async(_event,session)=>{
-      if(session){user=session.user;try{await loadData();showApp(true);}catch(e){showApp(false);setMessage("#auth-message",`データ読み込みエラー: ${e.message}`,true);}}
-      else{user=null;showApp(false);$("#sync-status").textContent="未接続";}
-    });
+  function resetRecordForm() {
+    editingMonth = null; $("#record-form").reset(); $("#record-month").value = monthNow();
+    $("#save-record").textContent = "記録を保存"; $("#cancel-edit").classList.add("hidden");
   }
-  if("serviceWorker" in navigator && location.protocol.startsWith("http")) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
-  init();
+  $("#record-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const month = $("#record-month").value, amountText = $("#record-amount").value;
+    const amount = Number(amountText);
+    if (!month || !Number.isSafeInteger(amount) || amount < 0) { setMessage("#record-message", "年月と0以上の金額を入力してください。", true); return; }
+    if (month < state.start_month) { setMessage("#record-message", "開始年月より前の記録です。設定の開始年月を確認してください。", true); return; }
+    const existing = state.records.findIndex(r => r.month === month);
+    if (existing >= 0) state.records[existing].amount = amount;
+    else state.records.push({ month, amount });
+    if (!saveState()) return;
+    resetRecordForm(); render(); setMessage("#record-message", `${monthLabel(month)}の記録を保存しました。`);
+  });
+  $("#cancel-edit").addEventListener("click", () => { resetRecordForm(); setMessage("#record-message", ""); });
+  $("#history-list").addEventListener("click", e => {
+    const edit = e.target.closest("[data-edit]"), del = e.target.closest("[data-delete]");
+    if (edit) {
+      const record = state.records.find(r => r.month === edit.dataset.edit); if (!record) return;
+      editingMonth = record.month; $("#record-month").value = record.month; $("#record-amount").value = record.amount;
+      $("#save-record").textContent = "変更を保存"; $("#cancel-edit").classList.remove("hidden");
+      $("#record-month").scrollIntoView({ behavior:"smooth", block:"center" });
+    }
+    if (del) {
+      const month = del.dataset.delete;
+      if (!confirm(`${monthLabel(month)}の記録を削除しますか？`)) return;
+      state.records = state.records.filter(r => r.month !== month); saveState(); render(); showToast("記録を削除しました。");
+    }
+  });
+  document.querySelectorAll(".forecast-option").forEach(button => button.addEventListener("click", () => {
+    selectedMonthly = Number(button.dataset.monthly);
+    document.querySelectorAll(".forecast-option").forEach(item => { const active = item === button; item.classList.toggle("active", active); item.setAttribute("aria-pressed", String(active)); });
+    render();
+  }));
+  $("#settings-open").addEventListener("click", () => $("#settings-dialog").showModal());
+  $("#settings-close").addEventListener("click", () => $("#settings-dialog").close());
+  $("#settings-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const balance = Number($("#starting-balance").value), start = $("#start-month").value;
+    if (!Number.isSafeInteger(balance) || balance < 0 || !start) { setMessage("#settings-message", "正しい金額と開始年月を入力してください。", true); return; }
+    if (state.records.some(r => r.month < start)) { setMessage("#settings-message", "登録済み記録より後の開始年月には変更できません。先に該当記録を削除してください。", true); return; }
+    state.starting_balance = balance; state.start_month = start; saveState(); render(); $("#settings-dialog").close(); showToast("設定を保存しました。");
+  });
+  function downloadJSON(filename, data) {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type:"application/json" });
+    const url = URL.createObjectURL(blob); const a = document.createElement("a");
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  }
+  $("#export-data").addEventListener("click", () => {
+    downloadJSON(`my-savings-backup-${monthNow()}.json`, { app:"MY SAVINGS", version:1, exported_at:new Date().toISOString(), ...state });
+    setMessage("#backup-message", "バックアップを書き出しました。");
+  });
+  $("#import-trigger").addEventListener("click", () => $("#import-file").click());
+  $("#import-file").addEventListener("change", async e => {
+    const file = e.target.files[0]; if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (!data || !Array.isArray(data.records) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(data.start_month) || !Number.isSafeInteger(Number(data.starting_balance)) || Number(data.starting_balance) < 0) throw new Error("バックアップ形式が正しくありません。");
+      const records = data.records.map(r => {
+        if (!r || !/^\d{4}-(0[1-9]|1[0-2])$/.test(r.month) || !Number.isSafeInteger(Number(r.amount)) || Number(r.amount) < 0) throw new Error("記録データに不正な値があります。");
+        return { month:r.month, amount:Number(r.amount) };
+      });
+      if (!confirm("現在の記録をバックアップの内容に置き換えて復元しますか？")) return;
+      state = { starting_balance:Number(data.starting_balance), start_month:data.start_month, records };
+      if (saveState()) { render(); setMessage("#backup-message", "バックアップを復元しました。"); showToast("復元しました。"); }
+    } catch (error) { setMessage("#backup-message", error.message || "ファイルを読み込めませんでした。", true); }
+    finally { e.target.value = ""; }
+  });
+  $("#clear-data").addEventListener("click", () => {
+    if (!confirm("すべての貯金記録と設定を削除します。この操作は取り消せません。先にバックアップを保存しましたか？")) return;
+    localStorage.removeItem(STORAGE_KEY); state = { starting_balance:0, start_month:monthNow(), records:[] }; saveState(); render(); resetRecordForm();
+    setMessage("#backup-message", "すべてのデータを削除しました。");
+  });
+  $("#record-month").value = monthNow();
+  loadState(); render();
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 })();
