@@ -3,7 +3,7 @@
   const $ = (s) => document.querySelector(s);
   const STORAGE_KEY = "my-savings-local-v1";
   const END_MONTH = "2030-03";
-  const fmt = (n) => new Intl.NumberFormat("ja-JP", { style: "currency", currency: "JPY", maximumFractionDigits: 0 }).format(Number(n || 0));
+  const fmt = (n) => `¥${Math.round(Number(n || 0)).toLocaleString("ja-JP")}`;
   const monthNow = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`; };
   const monthLabel = (m) => { const [y, mo] = m.split("-"); return `${y}年${Number(mo)}月`; };
   const monthIndex = (m) => { const [y, mo] = m.split("-").map(Number); return y*12+mo-1; };
