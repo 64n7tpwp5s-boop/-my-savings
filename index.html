@@ -1,106 +1,199 @@
+
+
 <!doctype html>
+
 <html lang="ja">
+
 <head>
+
   <meta charset="utf-8">
+
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+
   <meta name="theme-color" content="#245b43">
+
   <meta name="description" content="毎月の貯金実績と将来の貯金予測を管理するMY SAVINGS">
+
   <link rel="manifest" href="./manifest.webmanifest">
+
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
+
   <link rel="apple-touch-icon" href="./icon.svg">
+
   <link rel="stylesheet" href="./styles.css">
+
   <title>MY SAVINGS</title>
+
 </head>
+
 <body>
+
   <header class="topbar">
+
     <a class="brand" href="#top" aria-label="MY SAVINGS ホーム"><span class="brand-mark">＋</span><span>MY SAVINGS</span></a>
+
     <button id="settings-open" class="icon-button" type="button" aria-label="設定" title="設定">⚙</button>
+
   </header>
 
   <main id="top" class="page">
+
     <section class="welcome">
+
       <p class="eyebrow">YOUR SAVINGS JOURNEY</p>
+
       <h1>貯金の記録を、<br>未来の安心に。</h1>
+
       <p class="subcopy">毎月の実績を記録して、これからの貯金を見える化。</p>
+
     </section>
 
     <section class="summary-grid" aria-label="貯金サマリー">
+
       <article class="summary-card main-summary">
+
         <span class="card-label">現在の貯金残高</span>
+
         <strong id="current-balance" class="big-number">¥0</strong>
+
         <span id="record-count" class="muted">0か月の記録</span>
+
       </article>
+
       <article class="summary-card">
+
         <span class="card-label">実績合計</span>
+
         <strong id="total-saved" class="medium-number">¥0</strong>
+
         <span class="muted">開始後の積立額</span>
+
       </article>
+
       <article class="summary-card">
+
         <span class="card-label">月平均</span>
+
         <strong id="monthly-average" class="medium-number">¥0</strong>
+
         <span class="muted">記録した月の平均</span>
+
       </article>
+
     </section>
 
     <section class="panel forecast-panel">
+
       <div class="section-heading">
+
         <div><p class="eyebrow">FUTURE ESTIMATE</p><h2>貯金予測</h2></div>
+
         <span class="pill">2030年3月まで</span>
+
       </div>
+
       <p class="muted forecast-intro">毎月の積立額を選ぶと、将来の残高を試算できます。</p>
+
       <div class="choice-row" role="group" aria-label="毎月の予定積立額">
+
         <button class="forecast-option active" data-monthly="40000" type="button" aria-pressed="true">月4万円</button>
+
         <button class="forecast-option" data-monthly="50000" type="button" aria-pressed="false">月5万円</button>
+
       </div>
+
       <div class="forecast-result">
+
         <span class="card-label">予測貯金額</span>
+
         <strong id="forecast-total" class="forecast-number">¥0</strong>
+
         <div class="forecast-breakdown">
+
           <div><span>現在の残高</span><strong id="forecast-current">¥0</strong></div>
+
           <div><span>これからの予定積立</span><strong id="forecast-planned">¥0</strong></div>
+
         </div>
+
       </div>
+
       <p id="forecast-detail" class="fine-print"></p>
+
     </section>
 
     <section class="panel">
+
       <div class="section-heading"><div><p class="eyebrow">ADD YOUR PROGRESS</p><h2>貯金を記録する</h2></div></div>
+
       <form id="record-form" class="record-form">
+
         <label>対象年月<input id="record-month" type="month" required></label>
-        <label>貯金した金額（円）<input id="record-amount" type="number" min="0" step="1" inputmode="numeric" placeholder="例：40000" required></label>
+
+        <label>貯金した金額（円）<input id="record-amount" type="number" step="1" inputmode="numeric" placeholder="例：40000" required></label>
+
         <div class="form-actions"><button id="save-record" class="primary-button" type="submit">記録を保存</button><button id="cancel-edit" class="secondary-button hidden" type="button">編集をキャンセル</button></div>
+
         <p id="record-message" class="form-message" role="status"></p>
+
       </form>
+
     </section>
 
     <section class="panel">
+
       <div class="section-heading"><div><p class="eyebrow">YOUR HISTORY</p><h2>貯金の推移</h2></div><span id="history-count" class="pill">0件</span></div>
+
       <div class="chart-wrap"><svg id="savings-chart" viewBox="0 0 640 220" role="img" aria-label="貯金残高の推移グラフ"></svg><p id="chart-empty" class="empty-chart">記録が増えると、ここに推移グラフが表示されます。</p></div>
+
       <div id="history-list" class="history-list"><div class="empty-state">まだ記録がありません。<br>最初の貯金実績を入力しましょう。</div></div>
+
     </section>
 
     <section class="local-note"><span class="lock-mark">▣</span><p><strong>データはこの端末内に保存されます。</strong><br>メール登録や外部サービスへの接続は不要です。機種変更やブラウザのデータ削除に備えて、定期的にバックアップを保存してください。</p></section>
+
     <footer class="footer"><span>MY SAVINGS</span><span id="storage-status">この端末に保存</span></footer>
+
   </main>
 
   <dialog id="settings-dialog" class="settings-dialog">
+
     <form id="settings-form" method="dialog">
+
       <div class="dialog-heading"><div><p class="eyebrow">SETTINGS</p><h2>初期設定</h2></div><button id="settings-close" class="icon-button" type="button" aria-label="閉じる">×</button></div>
+
       <label>開始時点の貯金残高（円）<input id="starting-balance" type="number" min="0" step="1" inputmode="numeric" required></label>
+
       <label>貯金の開始年月<input id="start-month" type="month" required></label>
+
       <p class="fine-print">開始残高は、開始年月より前から持っている貯金額です。開始年月以降の実績は月別に記録してください。</p>
+
       <p id="settings-message" class="form-message" role="status"></p>
+
       <button class="primary-button full-button" type="submit">設定を保存</button>
+
       <div class="backup-area">
+
         <h3>バックアップ</h3>
+
         <p class="fine-print">記録と設定をファイルに保存したり、別の端末へ復元できます。</p>
+
         <div class="backup-buttons"><button id="export-data" class="secondary-button" type="button">バックアップを書き出す</button><button id="import-trigger" class="secondary-button" type="button">復元する</button><input id="import-file" type="file" accept="application/json,.json" class="hidden"></div>
+
         <p id="backup-message" class="form-message" role="status"></p>
+
       </div>
+
       <div class="danger-area"><button id="clear-data" class="text-danger" type="button">すべてのデータを削除</button></div>
+
     </form>
+
   </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
   <script src="./app.js" defer></script>
+
 </body>
+
 </html>
