@@ -24,13 +24,73 @@
 
   <title>MY SAVINGS</title>
 
+  <style>
+
+    .sign-toggle {
+
+      display: flex;
+
+      gap: 10px;
+
+      margin: 8px 0 14px;
+
+    }
+
+    .sign-toggle button {
+
+      flex: 1;
+
+      min-height: 46px;
+
+      border: 1px solid #d7e2da;
+
+      border-radius: 10px;
+
+      background: #fff;
+
+      color: #456052;
+
+      font-size: 16px;
+
+      font-weight: 700;
+
+      cursor: pointer;
+
+    }
+
+    .sign-toggle button.active {
+
+      background: #245b43;
+
+      color: #fff;
+
+      border-color: #245b43;
+
+    }
+
+    .sign-help {
+
+      margin: -6px 0 12px;
+
+      color: #829087;
+
+      font-size: 12px;
+
+    }
+
+  </style>
+
 </head>
 
 <body>
 
   <header class="topbar">
 
-    <a class="brand" href="#top" aria-label="MY SAVINGS ホーム"><span class="brand-mark">＋</span><span>MY SAVINGS</span></a>
+    <a class="brand" href="#top" aria-label="MY SAVINGS ホーム">
+
+      <span class="brand-mark">＋</span><span>MY SAVINGS</span>
+
+    </a>
 
     <button id="settings-open" class="icon-button" type="button" aria-label="設定" title="設定">⚙</button>
 
@@ -86,7 +146,13 @@
 
       <div class="section-heading">
 
-        <div><p class="eyebrow">FUTURE ESTIMATE</p><h2>貯金予測</h2></div>
+        <div>
+
+          <p class="eyebrow">FUTURE ESTIMATE</p>
+
+          <h2>貯金予測</h2>
+
+        </div>
 
         <span class="pill">2030年3月まで</span>
 
@@ -124,15 +190,51 @@
 
     <section class="panel">
 
-      <div class="section-heading"><div><p class="eyebrow">ADD YOUR PROGRESS</p><h2>貯金を記録する</h2></div></div>
+      <div class="section-heading">
+
+        <div>
+
+          <p class="eyebrow">ADD YOUR PROGRESS</p>
+
+          <h2>貯金を記録する</h2>
+
+        </div>
+
+      </div>
 
       <form id="record-form" class="record-form">
 
-        <label>対象年月<input id="record-month" type="month" required></label>
+        <label>対象年月
 
-        <label>貯金した金額（円）<input id="record-amount" type="number" step="1" inputmode="numeric" placeholder="例：40000" required></label>
+          <input id="record-month" type="month" required>
 
-        <div class="form-actions"><button id="save-record" class="primary-button" type="submit">記録を保存</button><button id="cancel-edit" class="secondary-button hidden" type="button">編集をキャンセル</button></div>
+        </label>
+
+        <label>金額の種類</label>
+
+        <div class="sign-toggle" role="group" aria-label="金額のプラスマイナス">
+
+          <button id="sign-plus" class="active" type="button" aria-pressed="true" onclick="setRecordSign(1)">＋ 増える</button>
+
+          <button id="sign-minus" type="button" aria-pressed="false" onclick="setRecordSign(-1)">− 減る</button>
+
+        </div>
+
+        <p class="sign-help">増える場合は＋、取り崩した場合は−を選んでね。</p>
+
+        <label>金額（円）
+
+          <input id="record-amount" type="text" inputmode="decimal" placeholder="例：40000" autocomplete="off" required>
+
+        </label>
+
+        <div class="form-actions">
+
+          <button id="save-record" class="primary-button" type="submit">記録を保存</button>
+
+          <button id="cancel-edit" class="secondary-button hidden" type="button">編集をキャンセル</button>
+
+        </div>
 
         <p id="record-message" class="form-message" role="status"></p>
 
@@ -142,17 +244,57 @@
 
     <section class="panel">
 
-      <div class="section-heading"><div><p class="eyebrow">YOUR HISTORY</p><h2>貯金の推移</h2></div><span id="history-count" class="pill">0件</span></div>
+      <div class="section-heading">
 
-      <div class="chart-wrap"><svg id="savings-chart" viewBox="0 0 640 220" role="img" aria-label="貯金残高の推移グラフ"></svg><p id="chart-empty" class="empty-chart">記録が増えると、ここに推移グラフが表示されます。</p></div>
+        <div>
 
-      <div id="history-list" class="history-list"><div class="empty-state">まだ記録がありません。<br>最初の貯金実績を入力しましょう。</div></div>
+          <p class="eyebrow">YOUR HISTORY</p>
+
+          <h2>貯金の推移</h2>
+
+        </div>
+
+        <span id="history-count" class="pill">0件</span>
+
+      </div>
+
+      <div class="chart-wrap">
+
+        <svg id="savings-chart" viewBox="0 0 640 220" role="img" aria-label="貯金残高の推移グラフ"></svg>
+
+        <p id="chart-empty" class="empty-chart">記録が増えると、ここに推移グラフが表示されます。</p>
+
+      </div>
+
+      <div id="history-list" class="history-list">
+
+        <div class="empty-state">まだ記録がありません。<br>最初の貯金実績を入力しましょう。</div>
+
+      </div>
 
     </section>
 
-    <section class="local-note"><span class="lock-mark">▣</span><p><strong>データはこの端末内に保存されます。</strong><br>メール登録や外部サービスへの接続は不要です。機種変更やブラウザのデータ削除に備えて、定期的にバックアップを保存してください。</p></section>
+    <section class="local-note">
 
-    <footer class="footer"><span>MY SAVINGS</span><span id="storage-status">この端末に保存</span></footer>
+      <span class="lock-mark">▣</span>
+
+      <p>
+
+        <strong>データはこの端末内に保存されます。</strong><br>
+
+        メール登録や外部サービスへの接続は不要です。機種変更やブラウザのデータ削除に備えて、定期的にバックアップを保存してください。
+
+      </p>
+
+    </section>
+
+    <footer class="footer">
+
+      <span>MY SAVINGS</span>
+
+      <span id="storage-status">この端末に保存</span>
+
+    </footer>
 
   </main>
 
@@ -160,11 +302,31 @@
 
     <form id="settings-form" method="dialog">
 
-      <div class="dialog-heading"><div><p class="eyebrow">SETTINGS</p><h2>初期設定</h2></div><button id="settings-close" class="icon-button" type="button" aria-label="閉じる">×</button></div>
+      <div class="dialog-heading">
 
-      <label>開始時点の貯金残高（円）<input id="starting-balance" type="number" min="0" step="1" inputmode="numeric" required></label>
+        <div>
 
-      <label>貯金の開始年月<input id="start-month" type="month" required></label>
+          <p class="eyebrow">SETTINGS</p>
+
+          <h2>初期設定</h2>
+
+        </div>
+
+        <button id="settings-close" class="icon-button" type="button" aria-label="閉じる">×</button>
+
+      </div>
+
+      <label>開始時点の貯金残高（円）
+
+        <input id="starting-balance" type="number" min="0" step="1" inputmode="numeric" required>
+
+      </label>
+
+      <label>貯金の開始年月
+
+        <input id="start-month" type="month" required>
+
+      </label>
 
       <p class="fine-print">開始残高は、開始年月より前から持っている貯金額です。開始年月以降の実績は月別に記録してください。</p>
 
@@ -178,19 +340,117 @@
 
         <p class="fine-print">記録と設定をファイルに保存したり、別の端末へ復元できます。</p>
 
-        <div class="backup-buttons"><button id="export-data" class="secondary-button" type="button">バックアップを書き出す</button><button id="import-trigger" class="secondary-button" type="button">復元する</button><input id="import-file" type="file" accept="application/json,.json" class="hidden"></div>
+        <div class="backup-buttons">
+
+          <button id="export-data" class="secondary-button" type="button">バックアップを書き出す</button>
+
+          <button id="import-trigger" class="secondary-button" type="button">復元する</button>
+
+          <input id="import-file" type="file" accept="application/json,.json" class="hidden">
+
+        </div>
 
         <p id="backup-message" class="form-message" role="status"></p>
 
       </div>
 
-      <div class="danger-area"><button id="clear-data" class="text-danger" type="button">すべてのデータを削除</button></div>
+      <div class="danger-area">
+
+        <button id="clear-data" class="text-danger" type="button">すべてのデータを削除</button>
+
+      </div>
 
     </form>
 
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+
+    let recordSign = 1;
+
+    function updateSignButtons() {
+
+      const plus = document.getElementById("sign-plus");
+
+      const minus = document.getElementById("sign-minus");
+
+      plus.classList.toggle("active", recordSign === 1);
+
+      minus.classList.toggle("active", recordSign === -1);
+
+      plus.setAttribute("aria-pressed", String(recordSign === 1));
+
+      minus.setAttribute("aria-pressed", String(recordSign === -1));
+
+    }
+
+    function setRecordSign(sign) {
+
+      const input = document.getElementById("record-amount");
+
+      const digits = input.value.replace(/[^\d]/g, "");
+
+      recordSign = sign;
+
+      input.value = digits ? (sign < 0 ? "-" : "") + digits : "";
+
+      updateSignButtons();
+
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+
+      const input = document.getElementById("record-amount");
+
+      const form = document.getElementById("record-form");
+
+      input.addEventListener("input", () => {
+
+        const digits = input.value.replace(/[^\d]/g, "");
+
+        input.value = digits ? (recordSign < 0 ? "-" : "") + digits : "";
+
+      });
+
+      form.addEventListener("reset", () => {
+
+        recordSign = 1;
+
+        updateSignButtons();
+
+      });
+
+      document.getElementById("history-list").addEventListener("click", event => {
+
+        if (event.target.closest("[data-edit]")) {
+
+          setTimeout(() => {
+
+            recordSign = input.value.trim().startsWith("-") ? -1 : 1;
+
+            input.value = input.value.replace(/[^\d]/g, "");
+
+            updateSignButtons();
+
+            if (recordSign < 0 && input.value) {
+
+              input.value = "-" + input.value;
+
+            }
+
+          }, 0);
+
+        }
+
+      });
+
+      updateSignButtons();
+
+    });
+
+  </script>
 
   <script src="./app.js" defer></script>
 
